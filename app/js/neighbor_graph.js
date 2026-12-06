@@ -68,6 +68,9 @@ const STRUCTURE_COLOR = '#C77A18';
 const $ = id => document.getElementById(id);
 const canvas = $('graphCanvas');
 const ctx = canvas.getContext('2d');
+const graphStyles = getComputedStyle(canvas);
+const graphFont = graphStyles.fontFamily;
+const graphBackground = graphStyles.getPropertyValue('--surface-2').trim();
 let plotRect = null;
 let drawScheduled = false;
 
@@ -85,6 +88,8 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => { drawScheduled = false; draw(); });
 }
+
+document.fonts.ready.then(scheduleDraw);
 
 function setText(id, value) {
   const el = $(id);
@@ -349,7 +354,7 @@ function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#f6f4ef';
+  ctx.fillStyle = graphBackground;
   ctx.fillRect(0, 0, rect.width, rect.height);
 
   setText('statZoom', `${state.zoom.toFixed(2)}x`);
@@ -523,10 +528,10 @@ function drawTooltip(point, node) {
   ctx.strokeStyle = 'rgba(255,255,255,.18)';
   ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.font = '12px Geist, Arial';
+  ctx.font = `12px ${graphFont}`;
   ctx.fillText(truncate(node.filename, 34), x + 12, y + 24);
   ctx.fillStyle = '#bbb';
-  ctx.font = '11px Geist, Arial';
+  ctx.font = `11px ${graphFont}`;
   ctx.fillText(`${node.degree} link(s) - component ${node.component + 1}`, x + 12, y + 43);
   ctx.fillText(hasNumber(node.cluster) ? `cluster ${node.cluster}` : 'no cluster', x + 12, y + 60);
   ctx.restore();

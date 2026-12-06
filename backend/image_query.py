@@ -1,8 +1,6 @@
 """Searching with images instead of words.
 
-Text search needs the thing named. *Similar images* needs one example, which
-makes the search as narrow as that one picture: ask with a Madonna and you get
-Madonnas, including the ones that share only the gold ground.
+Text search starts from a description. *Similar images* starts from a single image.
 
 This asks with several at once, and lets some of them be the wrong kind:
 

@@ -45,6 +45,7 @@ PYTORCH_COMMANDS = {
 }
 
 MIN_PYTHON = (3, 10)
+WINDOWS_MAX_PYTHON = (3, 14)
 PYTHON_DOWNLOAD_URL = "https://www.python.org/downloads/"
 PYTORCH_SELECTOR_URL = "https://pytorch.org/get-started/locally/"
 
@@ -78,6 +79,14 @@ def check_python_version() -> None:
         raise RuntimeError(
             "Python 3.10 or newer is required. "
             f"Detected Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}."
+        )
+    if platform.system() == "Windows" and (
+        sys.version_info[:2] > WINDOWS_MAX_PYTHON or sys.version_info.releaselevel != "final"
+    ):
+        raise RuntimeError(
+            "The Windows setup supports stable Python 3.10 through 3.14. "
+            f"Detected Python {platform.python_version()}. "
+            "Run Start Windows.bat to select a compatible interpreter."
         )
 
 
@@ -135,6 +144,17 @@ def ensure_venv() -> Path:
     py = venv_python()
     if not py.exists():
         raise RuntimeError(f"Virtual environment Python not found: {py}")
+    if platform.system() == "Windows":
+        check = (
+            "import sys; v=sys.version_info; "
+            f"sys.exit(0 if {MIN_PYTHON!r} <= v[:2] <= {WINDOWS_MAX_PYTHON!r} and v.releaselevel == 'final' else 1)"
+        )
+        if subprocess.run([str(py), "-c", check], capture_output=True, check=False).returncode:
+            raise RuntimeError(
+                "The local .venv uses an unsupported or broken Python. "
+                "Rename .venv to keep a backup, then rerun Start Windows.bat to create a compatible environment. "
+                "You can also extract the ZIP into a new directory."
+            )
     return py
 
 
@@ -335,7 +355,7 @@ if __name__ == "__main__":
             f"A command failed while preparing or starting {__app_name__}.\n\n"
             f"Exit code: {exc.returncode}\n\n"
             "Suggested checks:\n"
-            "- Confirm that Python 3.10 or newer is installed.\n"
+            "- Confirm that a supported stable Python is installed (3.10 through 3.14 on Windows).\n"
             "- Confirm that the computer is connected to the internet on first launch.\n"
             "- On Windows, use the CPU launcher first unless NVIDIA CUDA is already configured.\n"
             f"- If PyTorch fails, use the official selector: {PYTORCH_SELECTOR_URL}"

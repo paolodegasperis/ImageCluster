@@ -8,6 +8,7 @@ from PIL import Image
 
 from ..config_store import apply_hf_token_to_environment
 from .model_cache import get_or_load
+from .observations import metadata, observe_model, observe_text
 from .registry import ModelSpec
 
 
@@ -43,7 +44,9 @@ def _load_bundle(spec: ModelSpec, device: str) -> dict:
             tokenizer = None
         return {"model": model, "preprocess": preprocess, "tokenizer": tokenizer}
 
-    return get_or_load(cache_key, loader)
+    bundle = get_or_load(cache_key, loader)
+    observe_model(bundle["model"])
+    return bundle
 
 
 def encode_with_openclip(
@@ -138,6 +141,13 @@ def encode_texts_with_openclip(texts: list[str], spec: ModelSpec, batch_size: in
     with torch.no_grad():
         for start in range(0, len(texts), batch_size):
             batch_texts = texts[start:start + batch_size]
+            if metadata() is not None:
+                limit = getattr(tokenizer, "context_length", None)
+                truncated = None
+                if type(tokenizer).__name__ == "SimpleTokenizer" and limit:
+                    truncated = any(len(tokenizer.encode(text)) + 2 > limit for text in batch_texts)
+                observe_text(tokenizer, batch_texts, policy="Native OpenCLIP tokenizer and zero padding after EOT",
+                             limit=limit, truncated=truncated)
             tokens = _zero_pad_after_eot(tokenizer(batch_texts)).to(device)
             emb = model.encode_text(tokens)
             emb = emb / emb.norm(dim=-1, keepdim=True).clamp_min(1e-12)

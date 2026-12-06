@@ -9,6 +9,7 @@ from PIL import Image
 from ..app_config import get as config_get
 from ..config_store import apply_hf_token_to_environment
 from .model_cache import AUX, get_or_load
+from .observations import observe_model, observe_text
 from .registry import ModelSpec
 
 
@@ -231,7 +232,9 @@ def _load_model(spec: ModelSpec, device: str):
         model = _from_pretrained(AutoModel, spec.model_id, trust_remote_code=spec.trust_remote_code, dtype=dtype)
         return model.to(device).eval()
 
-    return get_or_load(f"hf-model|{spec.model_id}|{device}", loader)
+    model = get_or_load(f"hf-model|{spec.model_id}|{device}", loader)
+    observe_model(model)
+    return model
 
 
 def _select_device() -> str:
@@ -337,6 +340,7 @@ def encode_texts_with_transformers(texts: list[str], spec: ModelSpec, batch_size
     vectors: list[np.ndarray] = []
     for start in range(0, len(texts), batch_size):
         batch_texts = texts[start:start + batch_size]
+        observe_text(processor, batch_texts, policy='Native Transformers processor, padding="max_length", truncation=True')
         # padding="max_length", not padding=True. SigLIP and SigLIP 2 were
         # trained on captions padded to the full 64-token context and their text
         # towers rely on it: padded only to the longest line of the batch, they

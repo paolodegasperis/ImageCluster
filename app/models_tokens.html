@@ -4,13 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Info and Settings - ImageCluster</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/imagecluster-theme.css">
 </head>
-<body class="redesign settings-page" data-density="cozy">
+<body class="redesign research-ui settings-page" data-density="cozy">
   <main class="mt-screen" data-screen-label="03 Info and settings">
     <div class="mt-inner">
       <section class="mt-head">
@@ -28,7 +25,7 @@
         </div>
       </section>
 
-      <section class="token-card">
+      <section class="token-card" id="hugging-face-token">
         <div class="tc-title">
           <h3>Hugging Face token</h3>
           <span class="muted">stored in <span class="mono">output/local_settings.json</span></span>
@@ -75,7 +72,6 @@
             <li><b>Formal visual similarity, no text</b>: DINOv2.</li>
             <li><b>Multilingual or non-Western corpus</b>: MetaCLIP 2 worldwide.</li>
           </ul>
-          <div class="status-banner idle">Models marked planned are roadmap entries and cannot run locally yet.</div>
         </article>
         <article class="guide-card" data-help-lang="it" hidden>
           <h3>Come si svolge il lavoro</h3>
@@ -94,7 +90,6 @@
             <li><b>Somiglianza visiva formale, senza testo</b>: DINOv2.</li>
             <li><b>Corpus multilingue o non occidentale</b>: MetaCLIP 2 worldwide.</li>
           </ul>
-          <div class="status-banner idle">I modelli contrassegnati come <em>planned</em> sono voci di programma e non possono ancora essere eseguiti in locale.</div>
         </article>
       </section>
 
@@ -116,7 +111,6 @@
             <option value="all">All statuses</option>
             <option value="stable">Stable</option>
             <option value="experimental">Experimental</option>
-            <option value="planned">Planned</option>
           </select>
           <select class="select select-tall" id="modelCapabilityFilter">
             <option value="all">All capabilities</option>

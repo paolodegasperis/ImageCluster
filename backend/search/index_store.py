@@ -28,6 +28,8 @@ def list_embedding_indexes() -> list[dict[str, Any]]:
         except Exception:
             continue
         spec = MODEL_REGISTRY.get(manifest.get("model_key", ""))
+        if spec and spec.revision and manifest.get("revision") != spec.revision:
+            continue
         embedding_path = _resolve_embedding_path(manifest)
         embedding_id = manifest_path.name.removesuffix("_manifest.json")
         indexes.append({
@@ -49,7 +51,12 @@ def list_embedding_indexes() -> list[dict[str, Any]]:
 def find_embedding_index(model_key: str, image_dir: str, embedding_id: str | None = None) -> dict[str, Any] | None:
     indexes = list_embedding_indexes()
     if embedding_id:
-        return next((idx for idx in indexes if idx["embedding_id"] == embedding_id), None)
+        return next(
+            (idx for idx in indexes
+             if idx["embedding_id"] == embedding_id and idx["model_key"] == model_key
+             and _norm_dir(idx["image_dir"]) == _norm_dir(image_dir)),
+            None,
+        )
     matches = [
         idx for idx in indexes
         if idx["model_key"] == model_key and _norm_dir(idx["image_dir"]) == _norm_dir(image_dir) and idx.get("embedding_path")

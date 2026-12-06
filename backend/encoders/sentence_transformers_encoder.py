@@ -20,7 +20,8 @@ from PIL import Image
 
 from ..config_store import apply_hf_token_to_environment
 from .model_cache import get_or_load
-from .registry import ModelSpec
+from .observations import metadata, observe_model, observe_text
+from .registry import ModelSpec, missing_requirements
 
 # Loaded models are cached per process (shared LRU in model_cache) so image encoding and
 # a later text search do not reload a multi-GB checkpoint twice.
@@ -51,16 +52,35 @@ def _model_kwargs(spec: ModelSpec) -> dict:
 
 def _load_model(spec: ModelSpec):
     def loader():
+        missing = missing_requirements(spec)
+        if missing:
+            raise RuntimeError(f"{spec.label} requires {', '.join(missing)}. See Install additional models in the README.")
+        kwargs = {"trust_remote_code": spec.trust_remote_code}
+        if spec.minimum_free_cuda_gib:
+            import torch
+
+            if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+                raise RuntimeError(f"{spec.label} requires a CUDA GPU with BF16 support and at least {spec.minimum_free_cuda_gib} GiB of free VRAM.")
+            free_bytes, _ = torch.cuda.mem_get_info()
+            if free_bytes < spec.minimum_free_cuda_gib * 1024**3:
+                raise RuntimeError(
+                    f"{spec.label} requires at least {spec.minimum_free_cuda_gib} GiB of free VRAM "
+                    f"before loading. Available: {free_bytes / 1024**3:.1f} GiB. Free GPU memory or select the 2B model."
+                )
+            kwargs["device"] = "cuda"
         apply_hf_token_to_environment()
         from sentence_transformers import SentenceTransformer
 
         model_kwargs = _model_kwargs(spec)
-        kwargs = {"trust_remote_code": spec.trust_remote_code}
+        if spec.revision:
+            kwargs["revision"] = spec.revision
         if model_kwargs:
             kwargs["model_kwargs"] = model_kwargs
         return SentenceTransformer(spec.model_id, **kwargs)
 
-    return get_or_load(f"sentence-transformers|{spec.model_id}", loader)
+    model = get_or_load(f"sentence-transformers|{spec.model_id}|{spec.revision}", loader)
+    observe_model(model)
+    return model
 
 
 def _encode(model, items, batch_size: int, prompt_name: str = "") -> np.ndarray:
@@ -91,7 +111,11 @@ def encode_with_sentence_transformers(
     batch_size: int,
     progress: Callable[[int, int, str], None] | None = None,
 ) -> tuple[np.ndarray, list[Path]]:
+    from torch import OutOfMemoryError
+
     model = _load_model(spec)
+    if spec.max_image_batch_size is not None:
+        batch_size = min(batch_size, spec.max_image_batch_size)
     vectors: list[np.ndarray] = []
     encoded_paths: list[Path] = []
     skipped: list[str] = []
@@ -115,6 +139,8 @@ def encode_with_sentence_transformers(
             continue
         try:
             arr = _encode(model, images, len(images))
+        except OutOfMemoryError as exc:
+            raise RuntimeError(f"{spec.label} ran out of device memory. Free memory, lower the batch size or choose a smaller model.") from exc
         except Exception:
             # Resilience: retry image-by-image so one bad file/batch does not fail the job.
             arrs = []
@@ -123,6 +149,8 @@ def encode_with_sentence_transformers(
                 try:
                     arrs.append(_encode(model, [image], 1))
                     valids.append(path)
+                except OutOfMemoryError as exc:
+                    raise RuntimeError(f"{spec.label} ran out of device memory. Free memory or choose a smaller model.") from exc
                 except Exception as one_exc:
                     skipped.append(f"{path.name}: embedding failed: {one_exc}")
             if not arrs:
@@ -144,4 +172,16 @@ def encode_texts_with_sentence_transformers(texts: list[str], spec: ModelSpec, b
     if not texts:
         raise RuntimeError("No text queries were provided.")
     model = _load_model(spec)
+    if metadata() is not None:
+        prompts = getattr(model, "prompts", None) or {}
+        prompt_name = spec.text_prompt_name if spec.text_prompt_name in prompts else ""
+        prefix = prompts.get(prompt_name, "")
+        if spec.text_query_prefix and prefix != spec.text_query_prefix:
+            raise RuntimeError("The checkpoint's native query prefix differs from the declared Compare protocol.")
+        observe_text(getattr(model, "tokenizer", None), [prefix + text for text in texts],
+                     policy="Native SentenceTransformer.encode", limit=getattr(model, "max_seq_length", None),
+                     prefix=prefix)
+        metadata()["text"]["prompt_name"] = prompt_name
+        if not prompt_name and getattr(model, "default_prompt_name", None):
+            model.default_prompt_name = None
     return _encode(model, list(texts), batch_size, prompt_name=spec.text_prompt_name)

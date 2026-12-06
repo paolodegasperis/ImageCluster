@@ -23,7 +23,7 @@ allBySelector('[data-dock-tab]').forEach(tab => {
   tab.addEventListener('click', () => showDockPane(tab.dataset.dockTab));
 });
 
-// Left-rail workflow steps collapse independently (CODEX_GUIDE §4.1 / acceptance checklist).
+// Left-rail workflow steps collapse independently.
 allBySelector('.left-rail .step-head').forEach(head => {
   head.addEventListener('click', () => head.parentElement?.classList.toggle('open'));
 });

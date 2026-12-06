@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use ImageCluster, please cite the version used."
+type: software
+title: ImageCluster
+version: 7.0.0
+authors:
+  - given-names: Paolo
+    family-names: De Gasperis
+    website: https://github.com/paolodegasperis
+repository-code: https://github.com/paolodegasperis/ImageCluster
+license: MIT

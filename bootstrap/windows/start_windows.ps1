@@ -1,5 +1,8 @@
 param(
-    [string]$LaunchUrl = "https://www.python.org/downloads/windows/"
+    [string]$LaunchUrl = "https://www.python.org/downloads/windows/",
+    [ValidateSet("cpu", "cuda")]
+    [string]$Variant,
+    [switch]$InstallOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,15 +37,38 @@ function Set-StoredVariant {
 }
 
 function Get-PythonCommand {
-    $candidates = @(
-        @{ Exe = "py"; Args = @("-3") },
+    $preferred = @("3.12", "3.13", "3.14", "3.11", "3.10")
+    $candidates = @($preferred | ForEach-Object { @{ Exe = "py"; Args = @("-$_") } })
+    $candidates += @(
         @{ Exe = "python"; Args = @() },
         @{ Exe = "python3"; Args = @() }
     )
+    if ($env:LOCALAPPDATA) {
+        foreach ($version in $preferred) {
+            # The Python install manager can coexist with a legacy py launcher
+            # that does not enumerate all of its managed interpreters.
+            foreach ($build in @("64", "arm64", "32")) {
+                $managed = Join-Path $env:LOCALAPPDATA "Python\pythoncore-${version}-${build}\python.exe"
+                if (Test-Path -LiteralPath $managed -PathType Leaf) {
+                    $candidates += @{ Exe = $managed; Args = @() }
+                }
+            }
+        }
+    }
 
     foreach ($candidate in $candidates) {
-        if (Get-Command $candidate.Exe -ErrorAction SilentlyContinue) {
-            return $candidate
+        $command = Get-Command $candidate.Exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $command) { continue }
+        try {
+            $argsForPython = $candidate.Args
+            $resolved = & $command.Source @argsForPython -c "import sys; v=sys.version_info; print(sys.executable) if (3,10) <= v[:2] < (3,15) and v.releaselevel == 'final' else sys.exit(1)" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $resolved -and (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+                return $resolved
+            }
+        }
+        catch {
+            # A missing launcher tag or failing interpreter is not usable.
+            continue
         }
     }
 
@@ -51,14 +77,15 @@ function Get-PythonCommand {
 
 function Show-PythonMissingDialog {
     $message = @"
-Python 3.10 or newer is required to start ImagePlot-CLIP.
+ImageCluster on Windows requires a stable Python 3.10 through 3.14.
+Python 3.12 is recommended for the automatic installation.
 
 Choose Yes to try the automatic Windows installer, or No to open the official download page.
 "@
 
     $result = [System.Windows.MessageBox]::Show(
         $message,
-        "ImagePlot-CLIP",
+        "ImageCluster",
         [System.Windows.MessageBoxButton]::YesNoCancel,
         [System.Windows.MessageBoxImage]::Warning
     )
@@ -96,7 +123,7 @@ Cancel = stop.
 
     $result = [System.Windows.MessageBox]::Show(
         $message,
-        "ImagePlot-CLIP",
+        "ImageCluster",
         [System.Windows.MessageBoxButton]::YesNoCancel,
         [System.Windows.MessageBoxImage]::Question
     )
@@ -114,22 +141,20 @@ if (-not $python) {
     exit 1
 }
 
-$variant = Get-StoredVariant
-if (-not $variant) {
-    $variant = Select-TorchVariant
-    if ($variant) {
-        Set-StoredVariant -Variant $variant
-    }
+$selectedVariant = if ($Variant) { $Variant } else { Get-StoredVariant }
+if (-not $selectedVariant) {
+    $selectedVariant = Select-TorchVariant
 }
-if (-not $variant) {
+if (-not $selectedVariant) {
     exit 1
 }
 
-$command = @()
-if ($python.Args) {
-    $command += $python.Args
+$launchArgs = @("launcher.py", "--torch", $selectedVariant)
+if ($InstallOnly) {
+    $launchArgs += @("--no-start", "--reinstall")
 }
-$command += @("launcher.py", "--torch", $variant)
-
-& $python.Exe @command
+else {
+    Set-StoredVariant -Variant $selectedVariant
+}
+& $python @launchArgs
 exit $LASTEXITCODE

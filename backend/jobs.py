@@ -245,7 +245,8 @@ def _execute_clip_projection(job_id: str, req: ClipProjectionRequest) -> None:
                 f"'{spec.label}' encodes images only — choose a CLIP-family model, or pick UMAP or t-SNE."
             )
         feature_names = feature_column_names() if is_vf else None
-        ds_hash = dataset_hash(paths, spec.key, spec.model_id, spec.pretrained)
+        revision_parts = (spec.revision,) if spec.revision else ()
+        ds_hash = dataset_hash(paths, spec.key, spec.model_id, spec.pretrained, *revision_parts)
         emb_dir = OUTPUT / "embeddings"
         proj_dir = OUTPUT / "projections"
         emb_dir.mkdir(parents=True, exist_ok=True)
@@ -295,6 +296,7 @@ def _execute_clip_projection(job_id: str, req: ClipProjectionRequest) -> None:
                 "model_label": spec.label,
                 "model": spec.model_id,
                 "pretrained": spec.pretrained,
+                **({"revision": spec.revision} if spec.revision else {}),
                 "provider": spec.provider,
                 "image_dir": image_dir_label,
                 "count": len(paths),

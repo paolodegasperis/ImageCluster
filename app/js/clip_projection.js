@@ -42,7 +42,6 @@ const state = {
   scanCount: null,
   modelReady: false,
   models: [],
-  showPlannedModels: localStorage.getItem('imagecluster.showPlannedModels') === 'true',
   searchResults: [],
   searchResultPaths: new Set(),
   lastSearchPayload: null,
@@ -89,6 +88,11 @@ const MAX_RESIDENT_THUMBS = 1500;
 const $ = id => document.getElementById(id);
 const canvas = $('plot');
 const ctx = canvas.getContext('2d');
+const plotStyles = getComputedStyle(canvas);
+const plotFont = plotStyles.fontFamily;
+const plotBackground = plotStyles.getPropertyValue('--surface-2').trim();
+const plotInk = plotStyles.getPropertyValue('--ink').trim();
+const plotMuted = plotStyles.getPropertyValue('--muted').trim();
 const has = id => Boolean($(id));
 let resizeFrame = null;
 // Perf caches: data bounds are constant per projection, and the canvas rect only
@@ -112,6 +116,8 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => { drawScheduled = false; draw(); });
 }
+
+document.fonts.ready.then(scheduleDraw);
 
 function setText(id, value) {
   const el = $(id);
@@ -361,15 +367,10 @@ function renderModelOptions() {
   const select = $('modelKey');
   if (!select) return;
   const previousValue = select.value;
-  const models = state.models.filter(m => {
-    if (m.supports_image_embedding && m.supports_projection && m.status !== 'planned') return true;
-    return state.showPlannedModels && m.status === 'planned';
-  });
+  const models = state.models.filter(m => m.supports_image_embedding && m.supports_projection);
   select.innerHTML = models.map(m => {
-    const disabled = m.status === 'unavailable' || (m.status !== 'planned' && (!m.available || !m.supports_image_embedding || !m.supports_projection));
-    const suffix = m.status === 'planned'
-      ? ' (planned)'
-      : (disabled ? ` (${m.status || 'unavailable'})` : (m.status === 'experimental' ? ' (experimental)' : ''));
+    const disabled = !m.available || m.status === 'unavailable';
+    const suffix = disabled ? ` (${m.status || 'unavailable'})` : (m.status === 'experimental' ? ' (experimental)' : '');
     return `<option value="${escapeHtml(m.key)}" ${m.default ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${m._num}. ${escapeHtml(m.label)}${escapeHtml(suffix)}</option>`;
   }).join('');
   if (previousValue && [...select.options].some(option => option.value === previousValue && !option.disabled)) {
@@ -383,7 +384,7 @@ function renderModelOptionCards(models) {
   if (!has('modelOptionList')) return;
   const visibleModels = models.slice(0, 3);
   setHTML('modelOptionList', visibleModels.map(model => {
-    const disabled = model.status === 'unavailable' || (model.status !== 'planned' && (!model.available || !model.supports_image_embedding || !model.supports_projection));
+    const disabled = !model.available || model.status === 'unavailable';
     const checked = has('modelKey') && $('modelKey').value === model.key;
     const provider = model.provider || model.family || 'local';
     const dim = model.embedding_dim ? `${model.embedding_dim} dim` : '';
@@ -422,14 +423,15 @@ function updateModelInfo() {
     selected.default ? 'Recommended' : '',
     selected.recommended_for && selected.recommended_for.includes('fast') ? 'Fast' : '',
     selected.status === 'experimental' ? 'Experimental' : '',
-    selected.hardware_tier === 'gpu_recommended' || selected.hardware_tier === 'large_gpu' ? 'Requires GPU' : '',
+    selected.minimum_free_cuda_gib ? 'CUDA required' :
+      (selected.hardware_tier === 'gpu_recommended' || selected.hardware_tier === 'large_gpu' ? 'GPU recommended' : ''),
     selected.supports_text_search ? 'Text search supported' : 'Projection only',
   ].filter(Boolean).join(' · ');
   // The licence sits next to the publication date rather than buried in the
   // notes: several checkpoints here forbid commercial use, and that has to
   // be readable before a projection is generated, not after.
   const licence = selected.license ? `licence ${selected.license}` : '';
-  const parts = [selected.family, labels, selected.published ? `published ${selected.published}` : '', licence, selected.provider ? `provider ${selected.provider}` : '', missing, selected.notes || selected.description || ''];
+  const parts = [selected.family, labels, selected.published ? `published ${selected.published}` : '', licence, selected.provider ? `provider ${selected.provider}` : '', missing, selected.notes || selected.description || '', selected.hardware_guidance];
   setText('modelInfo', parts.filter(Boolean).join(' · '));
   setText('workflowModelShort', selected.family || selected.label || 'Model');
   if (has('batchSize') && selected.recommended_batch_size) $('batchSize').value = selected.recommended_batch_size;
@@ -467,7 +469,6 @@ function updateProjectionCapability(selected) {
   if (!has('startBtn')) return;
   const canProject = Boolean(
     selected &&
-    selected.status !== 'planned' &&
     selected.status !== 'unavailable' &&
     selected.available &&
     selected.supports_image_embedding &&
@@ -477,9 +478,7 @@ function updateProjectionCapability(selected) {
   $('startBtn').disabled = !canProject;
   updateWorkflowState();
   if (canProject || !selected) return;
-  if (selected.status === 'planned') {
-    setJobText(`${selected.label} is planned and not wired to a verified local loader yet.`);
-  } else if (selected.status === 'unavailable') {
+  if (selected.status === 'unavailable') {
     setJobText(`${selected.label} is unavailable: ${selected.notes || 'missing local support.'}`);
   } else if (!selected.available) {
     const missingReqs = selected.missing_requirements && selected.missing_requirements.length ? selected.missing_requirements.join(', ') : 'runtime requirements';
@@ -489,7 +488,7 @@ function updateProjectionCapability(selected) {
   }
 }
 
-// Run state machine (CODEX_GUIDE §7): idle → scanned → ready → running → done.
+// Run state machine: idle → scanned → ready → running → done.
 // Drives the left-rail step badges (number → active ink → done green-check). #startBtn
 // enablement stays governed by model capability so the backend's own img scan still works
 // without forcing an explicit scan first.
@@ -1140,16 +1139,16 @@ function draw() {
   ctx.restore();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#f6f4ef';
+  ctx.fillStyle = plotBackground;
   ctx.fillRect(0, 0, rect.width, rect.height);
   if (mosaicActive()) drawMosaicGrid(rect); else drawGrid(rect);
 
   if (!state.rows.length) {
-    ctx.fillStyle = '#15171a';
-    ctx.font = '15px Geist, Arial';
+    ctx.fillStyle = plotInk;
+    ctx.font = `15px ${plotFont}`;
     ctx.fillText('Add images to img, then generate an embedding projection.', 82, 82);
-    ctx.fillStyle = '#7A7C85';
-    ctx.font = '12px Geist, Arial';
+    ctx.fillStyle = plotMuted;
+    ctx.font = `12px ${plotFont}`;
     ctx.fillText('Images are read from the project img folder. The final plot remains interactive.', 82, 106);
     return;
   }
@@ -1255,7 +1254,7 @@ function axisTitles() {
 function drawLabels(rect) {
   const titles = axisTitles();
   ctx.fillStyle = 'rgba(21,23,26,0.55)';
-  ctx.font = '12px Geist, Arial';
+  ctx.font = `12px ${plotFont}`;
   ctx.textAlign = 'center';
   ctx.fillText(titles.x, rect.width / 2, rect.height - 24);
   ctx.save();
@@ -1646,7 +1645,7 @@ function updateSearchCapability() {
   const selected = state.models.find(m => m.key === $('modelKey').value);
   if (!selected) return;
   // Capability (can this model search by text at all?) is separate from availability
-  // (are its runtime deps installed / embeddings generated?). CODEX_GUIDE §4.3: the bar is
+  // (are its runtime deps installed / embeddings generated?). The bar is
   // disabled only when the model lacks the text-search capability flag; otherwise it stays
   // usable and we surface the availability reason inline.
   const supportsText = Boolean(selected.supports_text_search);
@@ -1679,7 +1678,7 @@ function updateSearchCapability() {
   if (has('searchQuery')) {
     $('searchQuery').disabled = !supportsText;
     $('searchQuery').placeholder = supportsText
-      ? "Describe what you're looking for - e.g. gold background Madonna and Child"
+      ? "Describe what you're looking for - e.g. a painting with a gold background"
       : 'Text search is not available for this model.';
   }
   if (has('semanticSearchBar')) $('semanticSearchBar').classList.toggle('is-disabled', !supportsText);
@@ -2235,12 +2234,6 @@ if (has('showThumbnailOutline')) $('showThumbnailOutline').addEventListener('cha
   localStorage.setItem('imagecluster.showThumbnailOutline', state.showThumbnailOutline ? 'true' : 'false');
   draw();
 });
-if (has('showPlannedModels')) $('showPlannedModels').addEventListener('change', e => {
-  state.showPlannedModels = e.target.checked;
-  localStorage.setItem('imagecluster.showPlannedModels', state.showPlannedModels ? 'true' : 'false');
-  renderModelOptions();
-  updateModelInfo();
-});
 // A job result is served through the job endpoint; a projection loaded from disk is
 // served by the /output static mount. Either way the button downloads what is on screen.
 function downloadUrl() {
@@ -2285,7 +2278,7 @@ if (has('exportClusterBtn')) $('exportClusterBtn').addEventListener('click', () 
 if (has('exportAllClustersBtn')) $('exportAllClustersBtn').addEventListener('click', () => exportClusters('all'));
 document.querySelectorAll('[data-close-preview]').forEach(el => el.addEventListener('click', closeImagePreview));
 
-// Keyboard shortcuts (CODEX_GUIDE): / focus search · Esc close panel / clear search ·
+// Keyboard shortcuts: / focus search · Esc close panel / clear search ·
 // Enter run search · G Generate · F Fit · R Reset · C toggle cluster dock. Single-letter
 // shortcuts are ignored while focus is in an INPUT/TEXTAREA/SELECT. (/ and Enter are wired
 // elsewhere: redesign_ui.js and the #searchQuery keydown handler.)
@@ -2350,7 +2343,6 @@ if ('ResizeObserver' in window) {
 async function initFromQuery() {
   if (has('showThumbnailOutline')) $('showThumbnailOutline').checked = state.showThumbnailOutline;
   setThumbOpacity(state.thumbOpacity);
-  if (has('showPlannedModels')) $('showPlannedModels').checked = state.showPlannedModels;
   if (has('searchThumbSize')) $('searchThumbSize').value = state.searchThumbSize;
   if (has('clusterThumbSize')) $('clusterThumbSize').value = state.clusterThumbSize;
   if (has('highlightClusterToggle')) $('highlightClusterToggle').checked = state.highlightCluster;

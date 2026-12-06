@@ -3,24 +3,21 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Embedding Projection - ImageCluster</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <title>Explore - ImageCluster</title>
   <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/imagecluster-theme.css">
 </head>
-<body class="redesign workflow-page" data-density="cozy">
+<body class="redesign research-ui workflow-page" data-density="cozy">
   <main class="mv-shell" data-screen-label="02 Main View - Embedding Projection">
     <header class="topbar">
-      <div class="brand-mark">P</div>
-      <strong>Projector</strong>
+      <div class="brand-mark" aria-hidden="true">I</div>
       <a href="/">Dashboard</a>
       <span>/</span>
-      <strong>Embedding Projection</strong>
+      <strong>Explore</strong>
       <span class="topbar-spacer"></span>
       <a href="/graph">Neighbor graph</a>
-      <a href="/compare" title="Pick any two images and see everything this collection knows about the pair">Compare</a>
+      <a href="/compare" title="Pick any two images and see everything this collection knows about the pair">Compare images</a>
+      <a href="/evaluate">Compare models</a>
       <a href="/lens" title="Questions the map cannot answer: what separates two groups in words, concept arithmetic, and where two models disagree">Lenses</a>
       <a href="/guide" title="Plain-language explanation of every feature in the app">Guide</a>
       <span class="chip chip-success dot" id="topbarStatusChip">System ready</span>
@@ -33,6 +30,8 @@
           <span>Workflow</span>
           <span class="muted mono" id="systemStatus">Checking system status...</span>
         </div>
+
+        <aside class="hf-download-notice" data-hf-notice hidden aria-label="Hugging Face downloads"></aside>
 
         <section class="step open active">
           <div class="step-head">
@@ -132,7 +131,6 @@
                 Measure any of them on your own collection with <strong>Analysis &rarr; Map honesty</strong>.
               </p>
               <label class="check-row"><input id="useCache" type="checkbox" checked /> Reuse cached embeddings when available</label>
-              <label class="check-row"><input id="showPlannedModels" type="checkbox" /> Show planned roadmap models</label>
             </details>
 
             <details class="rail-details">
@@ -178,7 +176,7 @@
     <section class="mv-center">
       <div class="search-bar" id="semanticSearchBar">
         <span class="sb-icon">⌕</span>
-        <input id="searchQuery" type="text" placeholder="Describe what you're looking for - e.g. gold background Madonna and Child" />
+        <input id="searchQuery" type="text" placeholder="Describe what you're looking for - e.g. a painting with a gold background" />
         <span class="sb-meta" id="searchCapability">Select a text-search model and load or generate embeddings.</span>
         <button class="btn btn-icon btn-ghost btn-sm" id="clearSearchBtn" title="Clear results">×</button>
         <button class="btn btn-icon btn-ghost btn-sm" type="button" data-search-options title="Search options">⚙</button>
@@ -595,5 +593,6 @@
   <script src="/static/js/clip_projection.js"></script>
   <script src="/static/js/analysis_panels.js"></script>
   <script src="/static/js/redesign_ui.js"></script>
+  <script type="module" src="/static/js/research-onboarding.js"></script>
 </body>
 </html>

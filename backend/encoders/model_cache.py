@@ -22,9 +22,12 @@ There are two caches, because the objects have wildly different costs:
 
 from __future__ import annotations
 
+import gc
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 # Two checkpoints let the common "encode images, then search with the same model"
@@ -40,15 +43,33 @@ AUX = "aux"
 _CACHES: dict[str, OrderedDict[str, Any]] = {WEIGHTS: OrderedDict(), AUX: OrderedDict()}
 _LIMITS = {WEIGHTS: MAX_CACHED_WEIGHTS, AUX: MAX_CACHED_AUX}
 _LOCK = threading.Lock()
+_ISOLATED = ContextVar("isolated_encoder_cache", default=None)
 
 
-def _release_accelerator_memory() -> None:
+@contextmanager
+def isolated():
+    # Keep Compare weights outside Explore's process-wide LRU.
+    cache = {}
+    token = _ISOLATED.set(cache)
+    try:
+        yield
+    finally:
+        _ISOLATED.reset(token)
+        cache.clear()
+        gc.collect()
+        _release_accelerator_memory(include_mps=True)
+
+
+
+def _release_accelerator_memory(*, include_mps: bool = False) -> None:
     """Best-effort release of accelerator memory held by an evicted checkpoint."""
     try:
         import torch
 
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        if include_mps and hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+            torch.mps.empty_cache()
     except Exception:
         pass
 
@@ -71,6 +92,13 @@ def get_or_load(key: str, loader: Callable[[], Any], kind: str = WEIGHTS) -> Any
     """
     if kind not in _CACHES:
         raise ValueError(f"Unknown cache kind '{kind}'. Use 'weights' or 'aux'.")
+
+    isolated_cache = _ISOLATED.get()
+    if isolated_cache is not None:
+        cache_key = (kind, key)
+        if cache_key not in isolated_cache:
+            isolated_cache[cache_key] = loader()
+        return isolated_cache[cache_key]
 
     with _LOCK:
         cache = _CACHES[kind]

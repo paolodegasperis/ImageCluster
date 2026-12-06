@@ -1,4 +1,4 @@
-# ImageCluster V53 - Web App Technical Stack
+# ImageCluster - Web App Technical Stack
 
 This document explains how the local web app is built, so the UI redesign can be reviewed with precise technical instructions.
 
@@ -6,11 +6,23 @@ This document explains how the local web app is built, so the UI redesign can be
 
 ImageCluster is a local web application. The user starts the app from the simplified launcher, then opens a browser-based interface served from the local machine.
 
-The web app has three main areas:
+The web app has four main areas:
 
 - Dashboard: first entry point with links to the workflow and settings.
-- Embedding Projection: guided workflow for image projection, semantic search and cluster gallery.
+- Explore: guided workflow for image projection, semantic search and cluster gallery.
+- Compare: independent multi-model retrieval sessions.
 - Info and settings: guide, model descriptions, Hugging Face token settings and glossary.
+
+## Compare protocol and persistence
+
+- FastAPI serves `/evaluate` and the versioned session data through `/api/compare`. The app uses the existing registry and encoder dispatch. The Compare worker runs one operation at a time and uses a per-encoder cache scope so weights can be released without clearing Explore's cache.
+- The Compare UI polls a lightweight progress endpoint while a worker is active. Preparation reports corpus and cache checks, model loading, image batches and index validation. Trials report query encoding, candidate selection, ranking and saving.
+- Session JSON, query originals, thumbnails and NumPy indexes live under the ignored `.compare/` directory, outside static mounts. Each matrix has a row-aligned index keyed by the SHA-256 corpus manifest and embedding configuration. Prepare checks model availability and preserves completed indexes when adding models. Historical trials store their own model and preparation snapshots, candidate identifiers, exclusions and ranking data.
+- T2I uses the native tokenizer and the original text. A declared model prompt is recorded with the actual prefix, effective text and token limit. A null truncation flag means the runtime could not establish whether truncation occurred. I2I uses a stored corpus embedding or independently encodes the uploaded image in each model's space. Candidate intersection is computed across participating models with usable query vectors. The query image and byte-identical copies are excluded.
+- Retrieval uses L2 normalization and cosine similarity. Invalid or incompatible vectors are excluded. Identifiers break score ties. A model's raw scores are meaningful only within its own embedding space. Pairwise overlap and Jaccard compare set membership at the same effective K and provide no relevance or rank-agreement judgment. At K > N/2 overlap has a positive theoretical floor. At K = N both measures lose their ability to distinguish selections.
+- Generation timing covers the image encoder call, including native preprocessing and checkpoint loading from a fresh in-memory scope. Disk cache timing covers reading the stored index and opening its matrix. Query timing covers obtaining the query vector (including checkpoint loading if needed), opening the index, reading candidate rows and scoring. These intervals exclude shared-corpus selection, export, and time in the worker queue.
+- Cross-machine repetition depends on access to the manifest originals and the same checkpoints, preprocessing, runtimes and numerical settings. Model revisions are recorded when available. Hardware differences and unpinned upstream checkpoints can change results. HTML is self-contained and optional JPEG thumbnails are embedded. The publication export omits the private local folder path and redacts recognizable paths and credentials in text.
+- For Sentence-Transformers checkpoints, such as EmbeddingGemma 2, Compare loads the revision recorded by the corpus index when a new query requires inference. This allows an intact historical index to be used after the upstream default moves.
 
 ## Frontend Stack
 
@@ -26,6 +38,7 @@ The production frontend is intentionally simple:
 ### Frontend Source Files
 
 - `app/index.html`: dashboard / start page.
+- `app/evaluate.html` and `app/js/evaluate.js`: Compare configuration, retrieval, model tabs and evaluation.
 - `app/clip_projection.html`: embedding workflow, semantic search, graph canvas and cluster gallery.
 - `app/models_tokens.html`: Info and settings page with Guide, Models and Glossary.
 - `app/css/style.css`: global legacy styles plus V53 visual refinements.

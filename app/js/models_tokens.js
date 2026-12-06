@@ -16,21 +16,18 @@ const MODEL_IMAGE_GUIDANCE = {
   imagebind_huge: 'Advanced multimodal option for high-level contextual relations between images; heavier and better suited to specialist experiments.',
   metaclip_b32: 'Web-scale CLIP-like model for broad subject recognition, visual concepts and general search across varied image archives.',
   metaclip_l14: 'Larger CLIP-like option that can capture finer semantic distinctions, complex scenes and more subtle subject relationships.',
-  metaclip2_worldwide_h14: 'Roadmap model intended for broad worldwide visual-language coverage and culturally diverse image descriptions.',
   metaclip2_worldwide_b32: 'Experimental worldwide model for multilingual concepts, global visual categories and text search over diverse collections.',
-  metaclip2_2b_worldwide: 'Roadmap entry for very large multilingual visual-language understanding, intended for richer semantic distinctions.',
   mobileclip2_s2: 'Very lightweight option for fast previews, main subjects, broad shapes and large local archives.',
   mobileclip2_b: 'Balanced MobileCLIP2 option for quick local runs with better subject and composition awareness than smaller variants.',
   mobileclip2_s4: 'Larger MobileCLIP2 option for stronger local visual-language matching while remaining lighter than large CLIP families.',
   hq_clip_b16: 'Experimental CLIP trained on carefully rewritten captions rather than scraped ones; useful for curated collections where the wording of a description carries the meaning.',
-  embeddinggemma2: 'Multimodal embedding model from Google: one shared space for text and images, over 100 languages, and a long query context. The only model here that answers an Italian query as well as an English one.',
+  embeddinggemma2: 'Multimodal embedding model from Google with a shared space for text and images, over 100 languages, and a long query context.',
+  clipstral: 'Mistral encoder for visual similarity and multilingual text-to-image search. Requires Python 3.11 or newer.',
+  qwen3_vl_embedding_8b: 'Qwen encoder for image collections and multilingual text search.',
   cultureclip_b32: 'Experimental CLIP fine-tuned to tell apart objects that look alike but mean different things in different cultures; a second reading of a collection rather than a sharper one.',
   pe_core_b16: 'Experimental encoder from outside the CLIP lineage; groups a collection along different lines, with a 1024-dimensional embedding. Keep search phrases short — it reads only 32 words.',
-  long_clip_b32: 'Roadmap model for longer catalogue-style search terms and descriptive prompts.',
   eva_clip_l14: 'Roadmap model for strong visual similarity and art-oriented semantic grouping.',
   eva_clip_bigE14: 'Roadmap large EVA-CLIP option for richer visual detail, style and semantic grouping on powerful hardware.',
-  cloc_roadmap: 'Roadmap entry for region-aware and local-alignment retrieval, useful when parts of an image matter more than the whole.',
-  laclip_roadmap: 'Not integrated: the published weights have no licence and no verifiable provenance.',
 };
 
 const $ = id => document.getElementById(id);
@@ -127,11 +124,11 @@ function populateCapabilityFilter() {
 }
 
 function renderModelCounts() {
-  const counts = { stable: 0, experimental: 0, planned: 0 };
+  const counts = { stable: 0, experimental: 0, unavailable: 0 };
   state.models.forEach(model => {
     if (counts[model.status] !== undefined) counts[model.status] += 1;
   });
-  setText('modelCounts', `Stable ${counts.stable} - Experimental ${counts.experimental} - Planned ${counts.planned}`);
+  setText('modelCounts', `Stable ${counts.stable} - Experimental ${counts.experimental} - Unavailable ${counts.unavailable}`);
 }
 
 function buildModelChips(model) {
@@ -223,6 +220,7 @@ function renderModelCard(model) {
         <span class="status-chip ${statusClass}">${escapeHtml(model.status)}</span>
       </div>
       <p>${escapeHtml(model.description || model.notes || 'No description available.')}</p>
+      ${model.hardware_guidance ? `<p class="drawer-note"><strong>Hardware</strong> · ${escapeHtml(model.hardware_guidance)}</p>` : ''}
       <p class="model-focus"><strong>Image focus:</strong> ${escapeHtml(imageGuidance(model))}</p>
       <div class="chip-row">${chipHtml}</div>
       <div class="model-card-foot">
@@ -245,7 +243,7 @@ function openDrawer(modelKey) {
     model.license ? `licence ${model.license}` : '',
   ].filter(Boolean).join(' - '));
   setHTML('drawerBody', renderDrawerBody(model));
-  const blocked = model.status === 'planned' || model.status === 'unavailable';
+  const blocked = model.status === 'unavailable';
   $('drawerUse').href = blocked ? '#' : `/clip?model_key=${encodeURIComponent(model.key)}`;
   $('drawerUse').classList.toggle('is-disabled', blocked);
   $('drawerUse').setAttribute('aria-disabled', String(blocked));
@@ -281,6 +279,7 @@ function renderDrawerBody(model) {
       <p>${escapeHtml(imageGuidance(model))}</p>
     </section>
     ${model.notes ? `<p class="drawer-note">${escapeHtml(model.notes)}</p>` : ''}
+    ${model.hardware_guidance ? `<p class="drawer-note"><strong>Hardware</strong> · ${escapeHtml(model.hardware_guidance)}</p>` : ''}
     <div class="chip-row drawer-chip-row">${chips.map(chip => `<span class="chip">${escapeHtml(chip)}</span>`).join('')}</div>
     <div class="spec-grid">
       ${specs.map(([key, value]) => `
@@ -356,6 +355,8 @@ async function init() {
   }
   try {
     await loadModels();
+    const modelKey = new URLSearchParams(location.search).get('model_key');
+    if (modelKey) openDrawer(modelKey);
   } catch (err) {
     setText('modelCounts', `Cannot load models: ${err.message}`);
     setHTML('modelGrid', `<div class="empty-state"><h3>Model registry unavailable</h3><p>${escapeHtml(err.message)}</p></div>`);

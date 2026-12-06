@@ -21,6 +21,7 @@ from .analysis import (
 from .app_config import clustering_defaults, search_defaults, view_defaults
 from .app_config import get as config_get
 from .chains import similarity_chain
+from .compare_api import router as compare_router
 from .config_store import apply_hf_token_to_environment, remove_hf_token, set_hf_token
 from .dependency_check import check_dependencies, optional_dependency_report, pytorch_install_advice
 from .diagnostics import collect_system_report
@@ -80,6 +81,7 @@ app = FastAPI(title=__app_name__, version=__version__)
 app.mount("/static", StaticFiles(directory=APP_DIR), name="static")
 app.mount("/img", StaticFiles(directory=IMG_DIR), name="img")
 app.mount("/output", StaticFiles(directory=OUTPUT_DIR), name="output")
+app.include_router(compare_router)
 
 
 _ASSET_URL = re.compile(r'(?P<attr>href|src)="(?P<url>/static/[^"?]+)"')
@@ -271,6 +273,11 @@ def search_rebuild_index(req: RebuildSearchIndexRequest) -> dict:
     projection_req = ClipProjectionRequest(image_dir=req.image_dir, model_key=req.model_key, use_cache=True)
     job = create_clip_projection_job(projection_req)
     return {"job_id": job.job_id, "status": job.status, "message": "Started embedding/projection job for searchable index."}
+
+
+@app.get("/evaluate", response_class=HTMLResponse)
+def evaluate_page() -> str:
+    return _page("evaluate.html")
 
 
 @app.get("/compare", response_class=HTMLResponse)
@@ -488,26 +495,9 @@ def lens_page() -> str:
     return _page("lens.html")
 
 
-BRAND_ICON = ROOT / "icone" / "ImageClusetIcon.ico"
-
-
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon() -> Response:
-    """The project's own icon, for the tab and for the request browsers make anyway.
-
-    Browsers ask for /favicon.ico on every page whether or not a page declares
-    one, so without this every single page view logged a 404 and the tab showed
-    a blank sheet. The file is the same icon the desktop launcher uses, so the
-    app looks like itself in the tab strip.
-    """
-    if not BRAND_ICON.is_file():
-        # A missing brand asset is not worth a 500; the tab simply stays blank.
-        return Response(status_code=204)
-    return FileResponse(
-        BRAND_ICON,
-        media_type="image/x-icon",
-        headers={"Cache-Control": "public, max-age=86400"},
-    )
+    return Response(status_code=204)
 
 
 @app.get("/guide", response_class=HTMLResponse)

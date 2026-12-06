@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -25,7 +26,11 @@ class ModelSpec:
     default: bool = False
     requires: tuple[str, ...] = ()
     trust_remote_code: bool = False
+    revision: str = ""
+    minimum_python: tuple[int, int] | None = None
     recommended_batch_size: int = 16
+    max_image_batch_size: int | None = None
+    minimum_free_cuda_gib: int = 0
     notes: str = ""
     supports_image_embedding: bool = True
     supports_text_embedding: bool = False
@@ -40,16 +45,24 @@ class ModelSpec:
     text_prompt_name: str = ""
     recommended_for: tuple[str, ...] = ()
     hardware_tier: str = "cpu_ok"
+    hardware_guidance: str = ""
     status: str = "stable"
     # Selectable interpretable projection axes (used by the Visual Features
     # provider). Empty for ordinary embedding models.
     feature_axes: tuple[str, ...] = ()
+    # Declared expansion of a native query prompt for Compare.
+    text_query_prefix: str = ""
 
     def to_public_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["requires"] = list(self.requires)
         data["recommended_for"] = list(self.recommended_for)
         data["feature_axes"] = list(self.feature_axes)
+        if self.minimum_free_cuda_gib:
+            data["hardware_guidance"] = (
+                f"Required before loading: BF16-capable NVIDIA CUDA GPU with at least "
+                f"{self.minimum_free_cuda_gib} GiB of free VRAM. {self.hardware_guidance}"
+            ).strip()
         missing = missing_requirements(self)
         data["available"] = not missing and self.status not in {"planned", "unavailable"}
         data["missing_requirements"] = missing
@@ -58,6 +71,7 @@ class ModelSpec:
 
 IMPORT_NAMES = {
     "torch": "torch",
+    "torchvision": "torchvision",
     "open_clip": "open_clip",
     "timm": "timm",
     "transformers": "transformers",
@@ -74,6 +88,9 @@ IMPORT_NAMES = {
 
 def missing_requirements(spec: ModelSpec) -> list[str]:
     missing = []
+    if spec.minimum_python and sys.version_info[:2] < spec.minimum_python:
+        major, minor = spec.minimum_python
+        missing.append(f"Python {major}.{minor}+")
     for requirement in spec.requires:
         import_name = IMPORT_NAMES.get(requirement, requirement)
         if importlib.util.find_spec(import_name) is None:
@@ -147,6 +164,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_text_search=True,
         recommended_for=("general", "art_collection", "multilingual"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Suggested starting point: 16 GiB RAM and 6 GiB VRAM for batch indexing. CPU runs are possible.",
         status="experimental",
     ),
     "visual_features_opencv": ModelSpec(
@@ -246,6 +264,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_text_search=False,
         recommended_for=("advanced_multimodal",),
         hardware_tier="large_gpu",
+        hardware_guidance="Estimated starting point: 32 GiB RAM and 12 GiB VRAM with a small batch.",
         status="experimental",
     ),
     "metaclip_b32": ModelSpec(
@@ -284,6 +303,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_text_search=True,
         recommended_for=("art_collection", "multilingual"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Estimated starting point: 16 GiB RAM and 8 GiB VRAM for batch indexing.",
         status="experimental",
     ),
     "metaclip2_worldwide_h14": ModelSpec(
@@ -304,6 +324,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("art_collection", "multilingual"),
         hardware_tier="large_gpu",
+        hardware_guidance="Estimated starting point: 32 GiB RAM and 12 GiB VRAM with a small batch.",
         status="experimental",
     ),
     "metaclip2_worldwide_b32": ModelSpec(
@@ -324,26 +345,8 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("art_collection", "multilingual"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Estimated starting point: 16 GiB RAM and 6 GiB VRAM for batch indexing.",
         status="experimental",
-    ),
-    "metaclip2_2b_worldwide": ModelSpec(
-        key="metaclip2_2b_worldwide",
-        license="cc-by-nc-4.0 - non-commercial",
-        family="MetaCLIP 2",
-        label="MetaCLIP 2 · 2B Worldwide",
-        provider="planned",
-        model_id="",
-        published="planned",
-        description="Roadmap entry for larger MetaCLIP 2 worldwide checkpoints.",
-        recommended_batch_size=2,
-        notes="Planned: no verified local checkpoint is wired yet.",
-        supports_image_embedding=False,
-        supports_text_embedding=False,
-        supports_text_search=False,
-        supports_projection=False,
-        recommended_for=("art_collection", "multilingual"),
-        hardware_tier="large_gpu",
-        status="planned",
     ),
     "mobileclip2_s2": ModelSpec(
         key="mobileclip2_s2",
@@ -403,6 +406,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("fast", "local"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Suggested starting point: 16 GiB RAM and 6 GiB VRAM for batch indexing.",
         status="experimental",
     ),
     "hq_clip_b16": ModelSpec(
@@ -432,7 +436,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         label="EmbeddingGemma 2",
         provider="sentence_transformers",
         model_id="google/embeddinggemma-2",
-        published="2026-09-04",
+        published="2026-10-06",
         description=(
             "Google's multimodal embedding model: text, images, video and audio in one shared 768-dimensional "
             "space, over 100 languages, and a context of 8192 tokens against CLIP's 77. The only model here that "
@@ -441,6 +445,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         requires=("torch", "sentence_transformers"),
         recommended_batch_size=8,
         text_prompt_name="query",
+        text_query_prefix="task: search result | query: ",
         notes=(
             "Verified on the 165-image reference collection: four solid colours 4/4, 768-d unit-norm embeddings, "
             "every image its own nearest neighbour. It is the one real cost here - ~107 ms/image on an RTX 5070 "
@@ -456,6 +461,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("art_collection", "general"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Suggested starting point: 16 GiB RAM and 8 GiB VRAM. CPU works and takes longer to index.",
         status="experimental",
     ),
     "cultureclip_b32": ModelSpec(
@@ -508,21 +514,6 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         hardware_tier="cpu_ok",
         status="experimental",
     ),
-    "long_clip_b32": ModelSpec(
-        key="long_clip_b32",
-        family="Long-CLIP",
-        label="Long-CLIP · B/32",
-        provider="planned",
-        model_id="",
-        published="planned",
-        description="Roadmap entry for long catalogue-style text queries.",
-        notes="Planned until a verified custom loading path is added.",
-        supports_image_embedding=False,
-        supports_projection=False,
-        recommended_for=("art_collection", "long_queries"),
-        hardware_tier="gpu_recommended",
-        status="planned",
-    ),
     "eva_clip_l14": ModelSpec(
         key="eva_clip_l14",
         license="mit",
@@ -542,6 +533,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("visual_similarity", "art_collection"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Estimated starting point: 16 GiB RAM and 8 GiB VRAM with a small batch.",
         status="experimental",
     ),
     "eva_clip_bigE14": ModelSpec(
@@ -563,42 +555,30 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("visual_similarity", "art_collection"),
         hardware_tier="large_gpu",
+        hardware_guidance="Estimated starting point: 32 GiB RAM and 16 GiB VRAM with a small batch. Allow space for a multi-GB checkpoint.",
         status="experimental",
     ),
-    "cloc_roadmap": ModelSpec(
-        key="cloc_roadmap",
-        family="CLOC",
-        label="CLOC · roadmap",
-        provider="planned",
-        model_id="",
-        published="planned",
-        description="Roadmap entry for future region-aware/local-alignment retrieval.",
-        notes="Planned until a stable global embedding checkpoint and loader are available.",
-        supports_image_embedding=False,
-        supports_text_embedding=False,
-        supports_text_search=False,
-        supports_projection=False,
-        recommended_for=("local_alignment", "art_collection"),
+    "clipstral": ModelSpec(
+        key="clipstral",
+        license="apache-2.0",
+        family="Clipstral",
+        label="Clipstral",
+        provider="sentence_transformers",
+        model_id="mistralai/Mistral-Multimodal-Embed-1B",
+        revision="bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+        published="2026",
+        description="Mistral's 1.24B-parameter dual encoder for multilingual text and images in a shared 1024-dimensional space.",
+        requires=("torch", "torchvision", "transformers", "sentence_transformers", "opencv-python"),
+        minimum_python=(3, 11),
+        trust_remote_code=True,
+        recommended_batch_size=4,
+        notes="Experimental. Run Install additional models and restart. Downloads the checkpoint on first use.",
+        supports_text_embedding=True,
+        supports_text_search=True,
+        recommended_for=("visual_similarity", "art_collection", "multilingual"),
         hardware_tier="gpu_recommended",
-        status="planned",
-    ),
-    "laclip_roadmap": ModelSpec(
-        key="laclip_roadmap",
-        license="none declared - one reason it is not integrated",
-        family="LACLIP",
-        label="LACLIP · roadmap",
-        provider="planned",
-        model_id="",
-        published="planned",
-        description="LaCLIP (CLIP trained with LLM-rewritten captions). Standard CLIP architecture, but the official weights ship as .pt checkpoints in the LijieFan/LaCLIP repo — not an OpenCLIP pretrained tag nor a Hugging Face Transformers repo.",
-        notes="Not integrated, by decision rather than by obstacle. A community mirror of the ViT-B/16 weights appeared on Hugging Face in October 2025 and is structurally a valid CLIP, but it carries no licence, an empty model card and no way to prove the weights are the ones the paper describes. Provenance that thin does not belong in a citable tool.",
-        supports_image_embedding=False,
-        supports_text_embedding=False,
-        supports_text_search=False,
-        supports_projection=False,
-        recommended_for=("local_alignment", "art_collection"),
-        hardware_tier="gpu_recommended",
-        status="planned",
+        hardware_guidance="Python 3.11+. Suggested starting point: 16 GiB RAM, 8 GiB VRAM and 3 GB free for the checkpoint.",
+        status="experimental",
     ),
     "qwen3_vl_embedding_2b": ModelSpec(
         key="qwen3_vl_embedding_2b",
@@ -619,6 +599,29 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("general", "art_collection", "multilingual"),
         hardware_tier="large_gpu",
+        hardware_guidance="Estimated starting point: 16 GiB RAM and 8 GiB VRAM at batch size 1. Memory use grows with image size.",
+        status="experimental",
+    ),
+    "qwen3_vl_embedding_8b": ModelSpec(
+        key="qwen3_vl_embedding_8b",
+        license="apache-2.0",
+        family="Qwen3-VL",
+        label="Qwen3-VL Embedding · 8B",
+        provider="sentence_transformers",
+        model_id="Qwen/Qwen3-VL-Embedding-8B",
+        revision="2c4565515e0f265c6511776e7193b22c0968ddc7",
+        published="2026",
+        description="Qwen's 8B encoder for images and multilingual text in a shared 4096-dimensional space.",
+        requires=("torch", "torchvision", "transformers", "sentence_transformers", "qwen_vl_utils"),
+        recommended_batch_size=1,
+        max_image_batch_size=1,
+        minimum_free_cuda_gib=16,
+        notes="Experimental CUDA model. Run Install additional models and restart. First use downloads about 16 GB.",
+        supports_text_embedding=True,
+        supports_text_search=True,
+        recommended_for=("general", "art_collection", "multilingual"),
+        hardware_tier="large_gpu",
+        hardware_guidance="Suggested workstation: 32 GiB RAM, 24 GiB GPU VRAM, and at least 20 GB free for the download and cache.",
         status="experimental",
     ),
     "jina_v5_omni_small": ModelSpec(
@@ -640,6 +643,7 @@ MODEL_REGISTRY: dict[str, ModelSpec] = {
         supports_projection=True,
         recommended_for=("general", "art_collection", "multilingual"),
         hardware_tier="gpu_recommended",
+        hardware_guidance="Estimated starting point: 16 GiB RAM and 8 GiB VRAM with a small batch.",
         status="experimental",
     ),
 }

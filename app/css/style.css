@@ -5258,3 +5258,7 @@ body.workflow-page {
   cursor: pointer;
 }
 .qb-remove:hover { color: var(--ink); }
+
+.research-modes { margin-block: 1rem; }
+.research-modes .wf { min-height: 0; gap: .55rem; }
+.research-modes .wf h2 { margin: 0; }

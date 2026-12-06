@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare · ImageCluster</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/evaluate.css">
+  <link rel="stylesheet" href="/static/css/imagecluster-theme.css">
+</head>
+<body class="redesign research-ui start-page">
+<main class="start evaluate">
+<div class="start-inner">
+  <header class="start-hero">
+    <div><div class="eyebrow">ImageCluster</div><h1>Compare</h1><p>Multi-model evaluation on a shared image collection.</p></div>
+    <nav aria-label="ImageCluster" class="eval-actions">
+      <a class="btn btn-sm" href="/">Dashboard</a><a class="btn btn-sm" href="/clip">Explore</a>
+      <a class="btn btn-sm" href="/guide#compare-evaluation">Guide</a>
+      <a class="btn btn-sm" href="/models#models">Model cards</a>
+      <a class="btn btn-sm" href="/models#glossary">Glossary</a><a class="btn btn-sm" href="/models">Settings</a>
+    </nav>
+  </header>
+
+  <aside class="hf-download-notice" data-hf-notice hidden aria-label="Hugging Face downloads"></aside>
+
+  <div class="eval-actions eval-session">
+    <button class="btn" type="button" id="new-session">New session</button>
+    <label>Saved session <select id="sessions"><option value="">Choose a session</option></select></label>
+    <button class="btn" type="button" id="open-session">Open</button>
+  </div>
+  <p id="notification" role="status" aria-live="polite"></p>
+
+  <form id="setup" class="directory-card eval-panel">
+    <h2>Configure a session</h2>
+    <div class="eval-actions">
+      <label>Session name <input id="session-name" required maxlength="250"></label>
+      <label>Folder under img <select id="folders"></select></label>
+      <label>Or enter an absolute folder path <input id="folder-path" maxlength="4096"></label>
+      <button class="btn" id="scan" type="button">Scan folder</button>
+      <output id="found" aria-live="polite"></output>
+    </div>
+    <p>Retrieval uses cosine similarity. Choose at least two models.</p>
+    <div id="setup-models" class="eval-models"></div>
+    <progress id="manifest-progress" aria-label="Creating corpus manifest" hidden></progress>
+    <button class="btn btn-accent" type="submit">Create session and prepare</button>
+  </form>
+
+  <div id="research" hidden>
+    <aside id="operation" class="eval-operation" aria-label="Operation progress" hidden>
+      <div class="eval-operation-top"><strong id="operation-title"></strong><span id="operation-count"></span></div>
+      <progress id="operation-bar" aria-labelledby="operation-title"></progress>
+      <p id="operation-phase" role="status"></p>
+    </aside>
+    <section class="directory-card eval-panel" aria-labelledby="session-title">
+      <h2 id="session-title"></h2>
+      <p id="corpus-summary"></p>
+      <div id="progress" aria-label="Model status"></div>
+      <details>
+        <summary>Prepare or add models</summary>
+        <p>Models with a usable index retain their existing embeddings. Previous trials retain their original conditions.</p>
+        <form id="prepare">
+          <div id="extra-models" class="eval-models"></div>
+          <button class="btn" type="submit">Prepare selected models</button>
+        </form>
+      </details>
+      <details><summary>Corpus manifest and preparations</summary><pre id="preparations"></pre></details>
+    </section>
+
+    <form id="search" class="directory-card eval-panel">
+      <h2>Run a retrieval trial</h2>
+      <div class="eval-actions">
+        <label>Retrieval task <select id="task"><option value="T2I">Text-to-Image (T2I)</option><option value="I2I">Image-to-Image (I2I)</option></select></label>
+        <label>Top-K <input id="top-k" type="number" value="10" min="1" required></label>
+      </div>
+      <label id="text-query">Original query <textarea id="query-text" maxlength="50000" rows="2"></textarea></label>
+      <div id="image-query" class="eval-actions" hidden>
+        <label>Corpus image <select id="query-image"></select></label>
+        <label>Or external image <input id="external-image" type="file" accept="image/*"></label>
+        <span id="reuse-image" hidden></span>
+      </div>
+      <label>Relevance criterion (optional) <textarea id="criterion" maxlength="20000" rows="2"></textarea></label>
+      <fieldset><legend>Models to query and text protocol</legend><div class="eval-models" id="query-models"></div></fieldset>
+      <div class="eval-actions"><button class="btn btn-accent" type="submit">Run new trial</button>
+        <button class="btn" id="clear-rerun" type="button" hidden>Clear rerun configuration</button></div>
+    </form>
+
+    <section class="directory-card eval-panel" id="results" hidden aria-labelledby="results-title">
+      <h2 id="results-title" tabindex="-1">Trial results</h2>
+      <div class="eval-actions">
+        <label>Recorded trial <select id="trials"></select></label>
+        <button class="btn" id="rerun" type="button">Use this trial’s configuration</button>
+        <button class="btn" id="jump-pair" type="button" aria-controls="side-by-side">Compare rankings</button>
+      </div>
+      <div id="trial-summary" class="eval-trial-summary"></div>
+      <details class="eval-disclosure">
+        <summary>Help with trial results</summary>
+        <p>Read the original query and the shared candidate pool first. Open each model tab to see what the encoder received and inspect its ranking. A completed search indicates that a ranking was produced. Assess its usefulness against your own relevance criterion.</p>
+        <p><strong>Unsupported</strong> means the model lacks this search capability. A processing error means the search could not finish. Only completed rankings from this trial enter the side-by-side comparison.</p>
+        <a href="/guide/it#compare-evaluation" class="eval-help-link">Guida a Compare in italiano</a>
+      </details>
+      <div id="tabs" class="eval-actions" role="tablist" aria-label="Model results"></div>
+      <div id="model-panel" role="tabpanel"></div>
+      <details id="side-by-side">
+        <summary>Compare Side by Side</summary>
+        <div class="eval-actions">
+          <label>Left model <select id="left-model"></select></label>
+          <label>Right model <select id="right-model"></select></label>
+        </div>
+        <div id="pair-results"></div>
+      </details>
+    </section>
+
+    <section class="directory-card eval-panel">
+      <h2>Document the session</h2>
+      <form id="conclusions">
+        <label>Researcher’s conclusions <textarea id="conclusion-text" rows="4" maxlength="50000"></textarea></label>
+        <button class="btn" type="submit">Save conclusions</button>
+      </form>
+      <div class="eval-actions">
+        <label>Report images <select id="thumbnails"><option value="none">Without thumbnails</option><option value="reduced">Reduced thumbnails</option><option value="standard">Standard thumbnails</option></select></label>
+        <a class="btn" id="export-html">Download HTML</a><a class="btn" id="export-json">Download JSON</a>
+      </div>
+      <p class="muted">The HTML report opens offline and can be printed to PDF. Choose thumbnails only when the images can be shared.</p>
+    </section>
+  </div>
+</div>
+<dialog id="result-preview" class="eval-preview" aria-labelledby="preview-title">
+  <header class="eval-actions"><h2 id="preview-title"></h2><form method="dialog"><button class="btn" autofocus>Close</button></form></header>
+  <img id="preview-image" alt="">
+  <p id="preview-meta"></p>
+  <div class="eval-actions">
+    <button class="btn" id="preview-prev" type="button">Previous image</button>
+    <button class="btn" id="preview-next" type="button">Next image</button>
+  </div>
+</dialog>
+</main>
+<script type="module" src="/static/js/evaluate.js"></script>
+  <script type="module" src="/static/js/research-onboarding.js"></script>
+</body>
+</html>

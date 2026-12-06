@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from .model_cache import get_or_load
+from .observations import observe_model
 from .registry import ModelSpec
 
 
@@ -38,6 +39,7 @@ def encode_with_imagebind(
         return loaded.to(device).eval()
 
     model = get_or_load(f"imagebind|{spec.model_id}|{device}", loader)
+    observe_model(model)
 
     vectors: list[np.ndarray] = []
     encoded_paths: list[Path] = []

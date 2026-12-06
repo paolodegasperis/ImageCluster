@@ -27,7 +27,6 @@ ACCENT = "#f0ad2c"
 ACCENT_2 = "#4fb8b0"
 LINE = "#d9d0c0"
 FONT = "Segoe UI" if platform.system() == "Windows" else "Helvetica"
-LOGO_PATH = ROOT / "icone" / "ImageClusetIcon.png"
 
 
 def project_python() -> Path | None:
@@ -87,13 +86,7 @@ class InstallerApp(tk.Tk):
         self._selected_variant = tk.StringVar(value=self.default_variant())
         self._status_text = tk.StringVar(value="Ready")
         self._headline_text = tk.StringVar(value="Install or launch ImageCluster")
-        self._logo_photo = self._load_logo()
         self._build_ui()
-        if self._logo_photo is not None:
-            try:
-                self.iconphoto(True, self._logo_photo)
-            except tk.TclError:
-                pass
         self.after(200, self.refresh_status)
 
     def default_variant(self) -> str:
@@ -103,14 +96,6 @@ class InstallerApp(tk.Tk):
         if system == "Darwin":
             return "macos"
         return "cpu"
-
-    def _load_logo(self) -> tk.PhotoImage | None:
-        if LOGO_PATH.exists():
-            try:
-                return tk.PhotoImage(file=str(LOGO_PATH))
-            except tk.TclError:
-                return None
-        return None
 
     def _build_ui(self) -> None:
         style = ttk.Style(self)
@@ -143,17 +128,10 @@ class InstallerApp(tk.Tk):
 
         hero = tk.Frame(root, bg=NAVY, highlightbackground="#254066", highlightthickness=1)
         hero.pack(fill="x")
-        hero.grid_columnconfigure(1, weight=1)
-
-        logo_frame = tk.Frame(hero, bg=NAVY)
-        logo_frame.grid(row=0, column=0, rowspan=2, padx=(20, 12), pady=18, sticky="w")
-        if self._logo_photo is not None:
-            tk.Label(logo_frame, image=self._logo_photo, bg=NAVY).pack()
-        else:
-            tk.Canvas(logo_frame, width=112, height=112, bg=NAVY, highlightthickness=0).pack()
+        hero.grid_columnconfigure(0, weight=1)
 
         title_frame = tk.Frame(hero, bg=NAVY)
-        title_frame.grid(row=0, column=1, padx=(0, 12), pady=(18, 4), sticky="w")
+        title_frame.grid(row=0, column=0, padx=(20, 12), pady=(18, 4), sticky="w")
         tk.Label(title_frame, text="ImageCluster", font=(FONT, 24, "bold"), fg="#ffffff", bg=NAVY).pack(anchor="w")
         tk.Label(
             title_frame,

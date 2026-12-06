@@ -11,7 +11,7 @@ For a substantial change, open an issue first to describe the problem and discus
 Fork [ImageCluster](https://github.com/paolodegasperis/ImageCluster), clone your fork, and create a branch from `main`. Follow the [manual setup instructions](README.md#manual-setup-technical-users) to create a virtual environment and install PyTorch for your platform. Activate the environment and run these commands from the repository root.
 
 ```bash
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements-core.txt
 python run.py
 ```
 
@@ -19,20 +19,7 @@ See the [technical overview](docs/TECHNICAL_OVERVIEW.md) for the application lay
 
 ## Check your changes
 
-Run the Python tests and lint checks from the repository root.
-
-```bash
-python -m pytest
-python -m ruff check .
-```
-
-For changes to JavaScript download or export helpers, run the JavaScript tests with Node.js.
-
-```bash
-node --test tests/js/download_helpers.test.js
-```
-
-For changes to the interface, check the affected page in the running app and note what you tested.
+Launch ImageCluster and verify the affected features. Describe the checks in the pull request.
 
 ## Open a pull request
 

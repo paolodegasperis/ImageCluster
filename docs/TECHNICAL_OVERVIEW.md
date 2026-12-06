@@ -284,8 +284,7 @@ publication date.
 
 ### Text query padding
 
-Two settings that decide whether search works, both verified and both covered by
-`tests/test_text_query_padding.py`:
+Two padding rules preserve meaningful text embeddings.
 
 - The Transformers path pads queries with `padding="max_length"`. SigLIP and
   SigLIP 2 are trained on captions padded to the full 64-token context; padded
@@ -296,14 +295,6 @@ Two settings that decide whether search works, both verified and both covered by
   S2 and S4 ship a tokenizer that pads with that token repeated, and their towers
   collapse on it — pairwise similarity 0.95 between unrelated sentences, against
   0.50 once blanked.
-
-A degenerate text tower is invisible on real images, because a plausible picture
-always comes back. Four solid-colour images and the queries "a solid red image",
-"a solid green image" and so on expose it in seconds: a healthy model scores 4/4,
-a collapsed one answers every query with the same image.
-
-See `docs/PLANNED_MODELS_FEASIBILITY.md` for the integration playbook and the
-promotion criteria (`planned → experimental → stable`).
 
 ---
 
@@ -361,24 +352,15 @@ python -m venv .venv
 .venv/Scripts/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 .venv/Scripts/python -m pip install -r requirements-core.txt
 python run.py            # serves http://127.0.0.1:8765
-python -m pytest         # run from .venv, which has networkx, httpx and fpdf2
 python -m ruff check .   # lint (config in pyproject.toml)
-node --test tests/js/*.test.js   # the CSV writer and export filenames
 ```
 Frontend has no build step; edit the static files under `app/` and reload.
-
-`node --test` uses Node's built-in runner, so there is no package.json and
-nothing to install. It covers `app/js/download_helpers.js`, whose CSV escaping
-is the one piece of frontend formatting whose mistakes are invisible until a
-file is opened in a spreadsheet. Note the runner does not accept a bare
-directory here: pass the glob.
 
 ---
 
 ## 10. Document map
 - `README.md` — user-facing run instructions.
 - `README_TECH_STACK.md` — stack details, file map, routes, anchor ids.
-- `CHANGELOG.md` — release history from v5.x onwards.
-- `docs/PLANNED_MODELS_FEASIBILITY.md` — planned-model integration playbook.
+- `CHANGELOG.md` — current release notes and links to previous releases.
 - `docs/TECHNICAL_OVERVIEW.md` — this document.
 - `UI-check/` — design reference prototype (React; not shipped).

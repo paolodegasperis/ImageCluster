@@ -4,10 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Che cosa si può scoprire - ImageCluster</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="/static/css/style.css" />
   <style>
     /* Scoped to this page: a reading layout, not a workspace. */
@@ -61,12 +57,12 @@
     .gd-note ul { margin: 10px 0 0; padding-left: 20px; }
     .gd-note li { margin-bottom: 7px; }
   </style>
+  <link rel="stylesheet" href="/static/css/imagecluster-theme.css">
 </head>
-<body class="redesign guide-page" data-density="cozy">
+<body class="redesign research-ui guide-page" data-density="cozy">
   <main data-screen-label="05 Guida">
     <header class="topbar">
-      <div class="brand-mark">P</div>
-      <strong>Projector</strong>
+      <div class="brand-mark" aria-hidden="true">I</div>
       <a href="/">Dashboard</a>
       <span>/</span>
       <strong>Che cosa si può scoprire</strong>
@@ -95,6 +91,8 @@
           sono perciò citati nella forma in cui compaiono sullo schermo, così da poterli ritrovare.
         </p>
         <nav class="gd-toc">
+          <a href="#compare-evaluation">Confronto fra modelli</a>
+          <a href="#hardware">Requisiti hardware</a>
           <a href="#map">La mappa</a>
           <a href="#groups">Gruppi e ordine</a>
           <a href="#find">Trovare</a>
@@ -102,6 +100,25 @@
           <a href="#words">Domande in parole</a>
           <a href="#honest">Che cosa non può fare</a>
         </nav>
+      </section>
+
+      <section class="gd-section" id="hardware">
+        <h2>Requisiti hardware</h2>
+        <p class="gd-lead">L'elaborazione avviene sul computer. Serve una connessione per installare l'app e scaricare i modelli al primo utilizzo. I valori qui sotto sono stime di partenza e dipendono dal modello, dalle dimensioni delle immagini e dal numero di immagini elaborate per volta.</p>
+        <div class="gd-cards">
+          <article class="gd-card">
+            <h3>Collezioni personali</h3>
+            <p>Per un modello leggero come OpenCLIP ViT-B/32, parti da una CPU a 4 core, 8 GiB di RAM (16 consigliati) e un SSD con 10 GB liberi oltre alle immagini. Puoi usare la CPU senza GPU dedicata.</p>
+          </article>
+          <article class="gd-card">
+            <h3>Archivi museali</h3>
+            <p>Per un'indicizzazione frequente, considera 32 GiB di RAM e un SSD. Per archivi estesi con più modelli e proiezioni, considera 64 GiB di RAM e un SSD NVMe. Prova prima 500–1.000 immagini rappresentative e misura tempo e memoria. Usa UMAP per le mappe più grandi. MDS si ferma a 3.000 immagini.</p>
+          </article>
+          <article class="gd-card">
+            <h3>Modelli pesanti</h3>
+            <p>Clipstral richiede Python 3.11 o successivo. Qwen 8B richiede una GPU NVIDIA CUDA con supporto BF16 e almeno 16 GiB di memoria video libera prima del caricamento. Sono consigliati 24 GiB di memoria video totale. Verifica gli altri modelli nel <a href="/models">catalogo</a>.</p>
+          </article>
+        </div>
       </section>
 
       <!-- ------------------------------------------------------------ map -->
@@ -558,6 +575,29 @@
       </section>
 
       <!-- --------------------------------------------------------- honest -->
+      <section class="gd-section" id="compare-evaluation">
+        <h2>Confrontare modelli sulla stessa collezione</h2>
+        <p class="gd-lead">Una prova T2I con 165 candidati e K = 10 cerca le dieci immagini più vicine alla descrizione in ciascun modello. N indica quante immagini potevano essere classificate. K effettivo indica quante ne entrano in ciascuna graduatoria completata. Il riquadro <strong>Candidate corpus</strong> mostra i file inclusi e il motivo delle esclusioni.</p>
+        <p class="gd-lead">Apri <strong>Text input</strong> nella scheda del modello per distinguere il testo originale dal testo inviato all’encoder. Un modello può aggiungere un prefisso previsto dal proprio protocollo. <strong>Search completed</strong> indica che la graduatoria è disponibile. La sua utilità si valuta osservando le immagini rispetto al criterio di pertinenza.</p>
+        <p class="gd-lead">In <a href="/evaluate">Compare</a> puoi documentare prove di ricerca con più modelli. Explore permette di studiare un singolo modello con proiezione, clustering e grafi.</p>
+        <ol>
+          <li>Assegna un nome alla sessione, seleziona e scansiona la cartella, quindi consulta schede e capacità dei modelli.</li>
+          <li>Crea la sessione e prepara i modelli. Controlla esclusioni, device, tempi e uso della cache.</li>
+          <li>Scegli T2I per la ricerca testuale o I2I per una query con un'immagine del corpus o esterna. Descrivi il criterio di pertinenza e imposta Top-K. La formulazione e la lingua della query contano. Il testo effettivo, gli eventuali prefissi dichiarati e la tokenizzazione si consultano nelle tab.</li>
+          <li>Osserva le graduatorie. Un task non supportato e un errore hanno stati distinti. La cosine similarity ordina i candidati comuni validi ed esclude l'immagine query. Interpreta i punteggi grezzi soltanto all'interno di ciascun modello.</li>
+          <li>In Side by Side confronta due graduatorie completate. Top-K Overlap divide le immagini comuni per K effettivo. Jaccard divide le immagini comuni per il totale delle immagini distinte nelle due selezioni. Misurano la convergenza della selezione, indipendentemente da posizione e pertinenza. Sopra metà corpus una quota di sovrapposizione è inevitabile. Con K = N l'intero corpus candidato viene selezionato.</li>
+          <li>Assegna un rating di utilità da 1 a 5 alle ricerche completate o lasciale senza valutazione. Annota osservazioni per modello e per coppia in base al criterio di ricerca.</li>
+          <li>Salva le conclusioni ed esporta JSON o HTML offline stampabile. Escludi le miniature quando le immagini non sono condivisibili. Riapri la sessione per aggiungere modelli o ripartire dalla configurazione di una prova, conservando i risultati storici.</li>
+        </ol>
+        <p>I tempi di generazione includono il caricamento del checkpoint in memoria. L'accesso alla cache su disco e il recupero del vettore di un'immagine interna misurano operazioni diverse. Per ripetere una prova servono gli originali, i checkpoint e l'ambiente computazionale documentato.</p>
+        <article class="gd-note">
+          <h3>Caso simulato su dipinti storici</h3>
+          <p>Immagina di studiare i fondi oro e lo spazio poco profondo. Seleziona OpenCLIP, SigLIP e DINOv2. Supponi che una scansione illeggibile venga esclusa. Cerca «a gold background with a frontal figure», indicando come criterio l'uso dell'oro come fondo. Confronta OpenCLIP e SigLIP in T2I. DINOv2 rimane visibile con la query non supportata.</p>
+          <p>Poi usa il dettaglio di una pala come query I2I. Confronta le tre coppie sul corpus comune, escluso il dettaglio stesso. Verifica nelle miniature se le selezioni condivise suggeriscono affinità di tavolozza, soggetto o inquadratura. Come esempio, assegna 4 a una graduatoria utile e spiega quali opere soddisfano il criterio. Annota nella vista affiancata ciò che distingui fra i modelli.</p>
+          <p>Nelle conclusioni spiega che cosa hanno permesso di osservare le due ricerche. Esporta il report offline con miniature ridotte se consentito. Il caso e il rating sono illustrativi e non riportano tempi, metriche o graduatorie sperimentali.</p>
+        </article>
+      </section>
+
       <section class="gd-section" id="honest">
         <h2>Che cosa non può fare</h2>
 

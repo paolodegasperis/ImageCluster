@@ -4,10 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>What you can find out - ImageCluster</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="stylesheet" href="/static/css/style.css" />
   <style>
     /* Scoped to this page: a reading layout, not a workspace. */
@@ -61,12 +57,12 @@
     .gd-note ul { margin: 10px 0 0; padding-left: 20px; }
     .gd-note li { margin-bottom: 7px; }
   </style>
+  <link rel="stylesheet" href="/static/css/imagecluster-theme.css">
 </head>
-<body class="redesign guide-page" data-density="cozy">
+<body class="redesign research-ui guide-page" data-density="cozy">
   <main data-screen-label="05 Guide">
     <header class="topbar">
-      <div class="brand-mark">P</div>
-      <strong>Projector</strong>
+      <div class="brand-mark" aria-hidden="true">I</div>
       <a href="/">Dashboard</a>
       <span>/</span>
       <strong>What you can find out</strong>
@@ -91,6 +87,8 @@
           that is true, it says so.
         </p>
         <nav class="gd-toc">
+          <a href="#compare-evaluation">Compare models</a>
+          <a href="#hardware">Hardware requirements</a>
           <a href="#map">The map</a>
           <a href="#groups">Groups and order</a>
           <a href="#find">Finding things</a>
@@ -98,6 +96,25 @@
           <a href="#words">Questions in words</a>
           <a href="#honest">What none of it can do</a>
         </nav>
+      </section>
+
+      <section class="gd-section" id="hardware">
+        <h2>Hardware requirements</h2>
+        <p class="gd-lead">Processing runs on your computer. Internet access is needed for installation and the first model download. These starting estimates depend on the model, image sizes and how many images are processed at once.</p>
+        <div class="gd-cards">
+          <article class="gd-card">
+            <h3>Personal collections</h3>
+            <p>For a lightweight model such as OpenCLIP ViT-B/32, start with a 4-core CPU, 8 GiB RAM (16 recommended) and an SSD with 10 GB free beyond the images. A dedicated GPU is optional.</p>
+          </article>
+          <article class="gd-card">
+            <h3>Museum archives</h3>
+            <p>For frequent indexing, consider 32 GiB RAM and an SSD. For large archives with several models and projections, consider 64 GiB RAM and an NVMe SSD. Measure time and memory on 500–1,000 representative images first. Use UMAP for larger maps. MDS is capped at 3,000 images.</p>
+          </article>
+          <article class="gd-card">
+            <h3>Heavy models</h3>
+            <p>Clipstral needs Python 3.11 or later. Qwen 8B requires a BF16-capable NVIDIA CUDA GPU with at least 16 GiB of free VRAM before loading. A GPU with 24 GiB of total VRAM is recommended. Check the <a href="/models">catalog</a> for other models.</p>
+          </article>
+        </div>
       </section>
 
       <!-- ------------------------------------------------------------ map -->
@@ -530,6 +547,27 @@
       </section>
 
       <!-- --------------------------------------------------------- honest -->
+      <section class="gd-section" id="compare-evaluation">
+        <h2>Compare models on one collection</h2>
+        <p class="gd-lead">Use <a href="/evaluate">Compare</a> to document retrieval trials across two or more embedding models. Use Explore to study an individual model through a projection, clustering or a graph.</p>
+        <ol>
+          <li>Name the session, choose an image folder, scan it and check the model cards and available retrieval tasks.</li>
+          <li>Create the session and prepare the models. Inspect the preparation details for exclusions, device, timing and cache use.</li>
+          <li>Choose <strong>Text-to-Image (T2I)</strong> to search with text or <strong>Image-to-Image (I2I)</strong> to search using a corpus or external image. Record what you consider relevant and choose Top-K. Compare declares registered prompts in advance and keeps the original query and the actual encoder input. Wording, language and tokenizer limits can affect the results.</li>
+          <li>Read each model tab. An unsupported task reflects the model's capabilities. An error has a separate status. Each completed ranking uses cosine similarity on a shared intersection of valid images, with the query image excluded. Interpret each score within its own model.</li>
+          <li>Open Side by Side and select two completed models. Top-K overlap is the shared count divided by effective K. Jaccard divides by the number of distinct images across both rankings. These measure selection convergence independently of rank and relevance. Above half the candidate corpus, some overlap is inevitable. At K = N every candidate is selected.</li>
+          <li>Rate completed results from 1 to 5 for utility, or leave them unrated. Record observations per model and for the selected pair. Use the criterion you defined when assessing relevance.</li>
+          <li>Save your conclusions and export JSON or a printable offline HTML report. Choose no thumbnails when the images cannot be shared. Reopen from the session selector, add models or use an old trial's configuration for a separate run. Previous trials retain their historical results.</li>
+        </ol>
+        <p>Generation times include checkpoint loading from a fresh in-memory scope. Opening a disk cache or looking up a corpus query vector is a different operation. Repeating the experiment requires the original images, the model checkpoints and the recorded computational environment.</p>
+        <article class="gd-note">
+          <h3>Simulated case: historical paintings</h3>
+          <p>Imagine researching gold grounds and shallow pictorial space. Select OpenCLIP, SigLIP and DINOv2. Suppose a damaged scan is excluded during preparation. Ask for "a gold background with a frontal figure" and define relevance by the use of gold as a ground. Compare OpenCLIP and SigLIP in T2I, leaving the DINOv2 tab marked unsupported.</p>
+          <p>Next pick an altarpiece detail as an I2I query. Review all three pairs on the shared candidates after excluding the detail itself. Use the thumbnails and cross-ranks to ask whether a shared selection reflects palette, subject or framing. Enter, for example, an illustrative utility rating of 4 for a useful list and explain which works met the criterion. Add a pair note distinguishing the models' apparent emphasis.</p>
+          <p>In the conclusions, explain where the text and image trials served different research needs. Export an offline report with reduced thumbnails if sharing is permitted. This scenario and its illustrative rating are fictional and contain no experimental rankings, timings or metrics.</p>
+        </article>
+      </section>
+
       <section class="gd-section" id="honest">
         <h2>What none of it can do</h2>
 

@@ -19,8 +19,12 @@ launch is easier to understand for non-technical users.
 
 Run after the first normal start, then restart the app:
 
-- `install_optional_multimodal.{bat,command}` — Qwen3-VL Embedding (2B) and
-  Jina v5 Omni (Small). Large, GPU-only; Jina is CC BY-NC 4.0 (non-commercial).
+- `install_optional_multimodal.{bat,command}` — EmbeddingGemma 2, Clipstral
+  (Python 3.11+), Qwen3-VL Embedding (2B) and Jina v5 Omni (Small).
+  Jina is CC BY-NC 4.0 (non-commercial). The Windows installer also provides
+  the dependencies for Qwen3-VL Embedding (8B), which requires a BF16-capable
+  CUDA GPU and at least 16 GiB of free VRAM before loading. Its first use
+  downloads about 16 GB of weights.
 - `install_optional_imagebind.{bat,command}` — ImageBind (Huge).
 
 Each script installs into the existing `.venv` and is safe to re-run. The main

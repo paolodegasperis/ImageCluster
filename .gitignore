@@ -5,7 +5,6 @@ __pycache__/
 *.log
 
 # Tooling / local work artifacts
-.claude/
 .pytest_cache/
 
 build/
@@ -41,3 +40,8 @@ Thumbs.db
 *.draft
 *.rejected
 *.obsolete
+
+# Private local Compare sessions and embedding indexes
+.compare/
+
+/MasterDoc.md
