@@ -127,4 +127,4 @@ ImageCluster is distributed under the [MIT licence](LICENSE). Model checkpoints 
 - [Installation and optional model packages](bootstrap/README.md)
 - [Changelog](CHANGELOG.md)
 
-For scholarly work, cite the ImageCluster release you used and record the model checkpoint, query and experiment settings. The existing [Zenodo reference](https://doi.org/10.5281/zenodo.20691432) is retained here. The version-specific DOI for ImageCluster 7.0.0 is pending archival.
+For scholarly work, cite the ImageCluster release you used and record the model checkpoint, query and experiment settings. Cite [ImageCluster 7.0.0](https://doi.org/10.5281/zenodo.24892410) for this release. Zenodo also provides a [DOI for all versions](https://doi.org/10.5281/zenodo.20344849). The [previous reference for v5.5](https://doi.org/10.5281/zenodo.20691432) remains valid for that version.
