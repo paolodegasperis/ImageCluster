@@ -1,5 +1,10 @@
 # Changelog
 
+## v7.0.1 - Shepard rank correlation
+
+- Compute Spearman correlation with average ranks for tied distances in Shepard diagrams. A constant distance series now yields an undefined correlation.
+- Add regression coverage for ties, constant distances, pair order and JSON output. SciPy remains optional.
+
 ## v7.0.0 - Explore & Compare
 
 - The dashboard offers Explore for one-model workflows and Compare for multi-model evaluation.

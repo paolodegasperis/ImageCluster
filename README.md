@@ -1,4 +1,4 @@
-# ImageCluster 7.0.0 · Explore & Compare
+# ImageCluster 7.0.1 · Explore & Compare
 
 ImageCluster is a local research tool for exploring image collections and comparing what different embedding models retrieve. It is designed for art historians, museum teams, researchers and anyone working with visual collections.
 
@@ -127,4 +127,4 @@ ImageCluster is distributed under the [MIT licence](LICENSE). Model checkpoints 
 - [Installation and optional model packages](bootstrap/README.md)
 - [Changelog](CHANGELOG.md)
 
-For scholarly work, cite the ImageCluster release you used and record the model checkpoint, query and experiment settings. Cite [ImageCluster 7.0.0](https://doi.org/10.5281/zenodo.24892410) for this release. Zenodo also provides a [DOI for all versions](https://doi.org/10.5281/zenodo.20344849). The [previous reference for v5.5](https://doi.org/10.5281/zenodo.20691432) remains valid for that version.
+For scholarly work, cite the ImageCluster release you used and record the model checkpoint, query and experiment settings. Cite [ImageCluster 7.0.0](https://doi.org/10.5281/zenodo.24892410) when citing that version. Zenodo also provides a [DOI for all versions](https://doi.org/10.5281/zenodo.20344849). The [previous reference for v5.5](https://doi.org/10.5281/zenodo.20691432) remains valid for that version.

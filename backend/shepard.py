@@ -85,12 +85,24 @@ def _coordinates(rows: list[dict[str, str]]) -> tuple[np.ndarray, list[int]]:
     return coords, unusable
 
 
+def _average_ranks(values: np.ndarray) -> np.ndarray:
+    """Assign each group of equal values its mean zero-based rank."""
+    order = np.argsort(values)
+    sorted_values = values[order]
+    starts = np.r_[0, np.flatnonzero(sorted_values[1:] != sorted_values[:-1]) + 1]
+    ends = np.r_[starts[1:], len(values)]
+
+    ranks = np.empty(len(values), dtype=np.float64)
+    ranks[order] = np.repeat((starts + ends - 1) / 2.0, ends - starts)
+    return ranks
+
+
 def _rank_correlation(first: np.ndarray, second: np.ndarray) -> float | None:
     """Spearman's rho, computed here so scipy stays an optional dependency."""
     if len(first) < 3:
         return None
-    ranks_a = np.argsort(np.argsort(first)).astype("float64")
-    ranks_b = np.argsort(np.argsort(second)).astype("float64")
+    ranks_a = _average_ranks(first)
+    ranks_b = _average_ranks(second)
     ranks_a -= ranks_a.mean()
     ranks_b -= ranks_b.mean()
     denom = float(np.sqrt((ranks_a * ranks_a).sum() * (ranks_b * ranks_b).sum()))
